@@ -1,0 +1,3221 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>个人工作台</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3/build/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/epubjs@0.3/dist/epub.min.js"></script>
+<style>
+/* ===== 主题变量 ===== */
+:root {
+  color-scheme: light;
+  --bg: #F5F5F7;
+  --surface: #FFFFFF;
+  --surface-hover: #F0F0F2;
+  --sidebar-bg: #F0F0F2;
+  --sidebar-hover: #E5E5E8;
+  --sidebar-active: #E0DFF5;
+  --text: #1D1D1F;
+  --text-secondary: #86868B;
+  --text-tertiary: #B0B0B5;
+  --border: rgba(0,0,0,0.08);
+  --brand: #4B3FE3;
+  --brand-light: #F0EEFF;
+  --brand-text: #3A2FC0;
+  --shadow: 0 1px 3px rgba(0,0,0,0.06);
+  --shadow-lg: 0 4px 16px rgba(0,0,0,0.1);
+  --radius: 6px;
+  --radius-lg: 12px;
+  --font: -apple-system, "PingFang SC", "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
+  --transition: 0.2s ease;
+  --sidebar-width: 220px;
+  --header-h: 52px;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #1C1C1E;
+  --surface: #2C2C2E;
+  --surface-hover: #3A3A3C;
+  --sidebar-bg: #262628;
+  --sidebar-hover: #333335;
+  --sidebar-active: #2A2850;
+  --text: #F5F5F7;
+  --text-secondary: #98989D;
+  --text-tertiary: #636366;
+  --border: rgba(255,255,255,0.08);
+  --brand: #6B5FF5;
+  --brand-light: #2A2850;
+  --brand-text: #B0A8FF;
+  --shadow: 0 1px 3px rgba(0,0,0,0.2);
+  --shadow-lg: 0 4px 16px rgba(0,0,0,0.3);
+}
+
+/* ===== 全局重置 ===== */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; }
+body {
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ===== 滚动条 ===== */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--text-tertiary); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--text-secondary); }
+
+/* ===== 布局 ===== */
+#app {
+  display: flex;
+  height: 100vh;
+  max-width: 100vw;
+}
+
+/* ===== 侧边栏 ===== */
+#sidebar {
+  width: var(--sidebar-width);
+  min-width: var(--sidebar-width);
+  height: 100%;
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.sidebar-header {
+  padding: 14px 16px 10px;
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+}
+.sidebar-header .logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sidebar-header .logo-icon {
+  width: 22px; height: 22px;
+  background: var(--brand);
+  border-radius: 5px;
+  display: flex; align-items: center; justify-content: center;
+  color: #fff; font-size: 13px; font-weight: 700;
+}
+.header-actions {
+  display: flex;
+  gap: 4px;
+}
+.header-btn {
+  width: 28px; height: 28px;
+  border: none; border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px;
+  transition: background var(--transition);
+}
+.header-btn:hover {
+  background: var(--sidebar-hover);
+  color: var(--text);
+}
+
+/* 导航区域 */
+#nav-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 0;
+}
+.nav-section {
+  margin-bottom: 4px;
+}
+.nav-section-header {
+  padding: 6px 16px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.nav-section-header .add-folder-btn {
+  width: 20px; height: 20px;
+  border: none; border-radius: 4px;
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  font-size: 14px;
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0;
+  transition: all var(--transition);
+}
+.nav-section:hover .add-folder-btn {
+  opacity: 1;
+}
+.nav-section-header .add-folder-btn:hover {
+  background: var(--sidebar-hover);
+  color: var(--text-secondary);
+}
+
+.nav-item {
+  padding: 6px 16px 6px 16px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  transition: all var(--transition);
+  position: relative;
+  border-radius: 0;
+  margin: 0 8px;
+  border-radius: var(--radius);
+}
+.nav-item:hover {
+  background: var(--sidebar-hover);
+  color: var(--text);
+}
+.nav-item.active {
+  background: var(--brand-light);
+  color: var(--brand-text);
+  font-weight: 500;
+}
+.nav-item .icon {
+  width: 18px; text-align: center; font-size: 14px;
+  flex-shrink: 0;
+}
+.nav-item .name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nav-item .count {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  background: var(--sidebar-hover);
+  padding: 0 6px;
+  border-radius: 8px;
+  min-width: 18px; text-align: center;
+}
+.nav-item.active .count {
+  background: var(--brand);
+  color: #fff;
+}
+.nav-item .nav-actions {
+  display: none;
+  gap: 2px;
+}
+.nav-item:hover .nav-actions {
+  display: flex;
+}
+.nav-item .nav-btn {
+  width: 20px; height: 20px;
+  border: none; border-radius: 3px;
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  font-size: 11px;
+  display: flex; align-items: center; justify-content: center;
+}
+.nav-item .nav-btn:hover {
+  background: var(--sidebar-hover);
+  color: var(--text-secondary);
+}
+
+.nav-item.sub-folder {
+  padding-left: 36px;
+  font-size: 12px;
+}
+
+/* ===== 主内容区 ===== */
+#main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* 顶部栏 */
+#topbar {
+  height: var(--header-h);
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  flex-shrink: 0;
+}
+#search-box {
+  flex: 1;
+  max-width: 400px;
+  height: 32px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 0 14px;
+  font-size: 13px;
+  font-family: var(--font);
+  color: var(--text);
+  background: var(--surface);
+  outline: none;
+  transition: all var(--transition);
+}
+#search-box::placeholder { color: var(--text-tertiary); }
+#search-box:focus {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px rgba(75,63,227,0.1);
+}
+
+.theme-btn {
+  width: 32px; height: 32px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 16px;
+  display: flex; align-items: center; justify-content: center;
+  transition: all var(--transition);
+  flex-shrink: 0;
+}
+.theme-btn:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+/* 内容头部 */
+#content-header {
+  padding: 16px 24px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+#content-title {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--text);
+}
+.content-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 视图切换 */
+.view-toggle {
+  display: flex;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--surface);
+}
+.view-toggle .view-btn {
+  padding: 5px 12px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-family: var(--font);
+  cursor: pointer;
+  transition: all var(--transition);
+  display: flex; align-items: center; gap: 4px;
+}
+.view-toggle .view-btn:hover {
+  color: var(--text);
+  background: var(--surface-hover);
+}
+.view-toggle .view-btn.active {
+  background: var(--brand);
+  color: #fff;
+}
+
+/* 添加按钮 */
+.add-btn {
+  padding: 5px 14px;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--brand);
+  color: #fff;
+  font-size: 13px;
+  font-family: var(--font);
+  cursor: pointer;
+  display: flex; align-items: center; gap: 4px;
+  transition: opacity var(--transition);
+}
+.add-btn:hover { opacity: 0.85; }
+
+/* ===== 内容区域 ===== */
+#content-area {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 24px 24px;
+}
+
+/* --- 空状态 --- */
+.empty-state {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  height: 60%; color: var(--text-secondary);
+  gap: 8px;
+}
+.empty-state .empty-icon { font-size: 40px; opacity: 0.3; }
+.empty-state .empty-text { font-size: 14px; }
+.empty-state .empty-hint { font-size: 12px; color: var(--text-tertiary); }
+
+/* --- 列表视图 --- */
+.list-view { display: flex; flex-direction: column; gap: 2px; }
+.list-item {
+  display: flex; align-items: center;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: background var(--transition);
+  gap: 12px;
+}
+.list-item:hover { background: var(--surface-hover); }
+.list-item .item-icon {
+  width: 28px; height: 28px;
+  border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+.list-item .item-icon.note { background: #E8E5FF; color: #5B4DEF; }
+.list-item .item-icon.book { background: #FFF4E5; color: #E8931A; }
+.list-item .item-icon.file { background: #E5F6FF; color: #1A94E8; }
+.list-item .item-icon.health { background: #E5FFE8; color: #1AE84A; }
+.list-item .item-icon.record { background: #FFE5EE; color: #E84A7A; }
+.list-item .item-body { flex: 1; min-width: 0; }
+.list-item .item-title {
+  font-size: 14px; font-weight: 500;
+  color: var(--text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.list-item .item-meta {
+  font-size: 12px; color: var(--text-tertiary);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.list-item .item-time {
+  font-size: 11px; color: var(--text-tertiary);
+  white-space: nowrap; flex-shrink: 0;
+}
+.list-item .item-del {
+  width: 24px; height: 24px;
+  border: none; border-radius: 4px;
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  font-size: 14px;
+  display: none; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.list-item:hover .item-del { display: flex; }
+.list-item .item-del:hover { background: #FFE5E5; color: #E84A3A; }
+
+/* --- 画册视图 --- */
+.grid-view {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+}
+.grid-item {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  cursor: pointer;
+  transition: all var(--transition);
+  position: relative;
+}
+.grid-item:hover {
+  box-shadow: var(--shadow-lg);
+  transform: translateY(-1px);
+}
+.grid-item .grid-cover {
+  width: 100%; height: 100px;
+  border-radius: 6px;
+  background: var(--surface-hover);
+  margin-bottom: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 32px;
+  overflow: hidden;
+}
+.grid-item .grid-cover img {
+  width: 100%; height: 100%; object-fit: cover;
+}
+.grid-item .grid-title {
+  font-size: 13px; font-weight: 500;
+  color: var(--text);
+  margin-bottom: 4px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.grid-item .grid-meta {
+  font-size: 11px; color: var(--text-tertiary);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.grid-item .grid-del {
+  position: absolute; top: 8px; right: 8px;
+  width: 24px; height: 24px;
+  border: none; border-radius: 4px;
+  background: rgba(0,0,0,0.5);
+  color: #fff;
+  cursor: pointer;
+  font-size: 12px;
+  display: none; align-items: center; justify-content: center;
+}
+.grid-item:hover .grid-del { display: flex; }
+.grid-item .grid-del:hover { background: #E84A3A; }
+
+/* --- 看板视图 --- */
+.kanban-view {
+  display: flex; gap: 16px;
+  height: 100%; min-height: 400px;
+  overflow-x: auto;
+  padding-bottom: 16px;
+}
+.kanban-col {
+  min-width: 260px; max-width: 300px;
+  flex: 1;
+  background: var(--surface-hover);
+  border-radius: var(--radius-lg);
+  padding: 12px;
+  display: flex; flex-direction: column;
+}
+.kanban-col-header {
+  font-size: 12px; font-weight: 600;
+  color: var(--text-secondary);
+  padding: 4px 8px 12px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.kanban-col-header .count {
+  background: var(--surface);
+  padding: 0 6px; border-radius: 8px;
+  font-size: 11px;
+}
+.kanban-items {
+  flex: 1; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.kanban-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px;
+  cursor: pointer;
+  transition: all var(--transition);
+}
+.kanban-card:hover {
+  box-shadow: var(--shadow);
+}
+.kanban-card .card-title {
+  font-size: 13px; font-weight: 500;
+  color: var(--text);
+  margin-bottom: 4px;
+}
+.kanban-card .card-meta {
+  font-size: 11px; color: var(--text-tertiary);
+}
+
+/* ===== 模态框 ===== */
+.modal-overlay {
+  display: none;
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.4);
+  z-index: 1000;
+  align-items: center; justify-content: center;
+  backdrop-filter: blur(2px);
+}
+.modal-overlay.open { display: flex; }
+.modal {
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+  padding: 24px;
+  width: 90%; max-width: 520px;
+  max-height: 80vh;
+  overflow-y: auto;
+  box-shadow: var(--shadow-lg);
+}
+.modal-title {
+  font-size: 16px; font-weight: 600;
+  color: var(--text);
+  margin-bottom: 16px;
+}
+.form-group {
+  margin-bottom: 14px;
+}
+.form-group label {
+  display: block;
+  font-size: 12px; font-weight: 500;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
+.form-group input,
+.form-group textarea,
+.form-group select {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 13px;
+  font-family: var(--font);
+  color: var(--text);
+  background: var(--bg);
+  outline: none;
+  transition: border-color var(--transition);
+}
+.form-group input:focus,
+.form-group textarea:focus,
+.form-group select:focus {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px rgba(75,63,227,0.1);
+}
+.form-group textarea { resize: vertical; min-height: 80px; }
+.form-group select { cursor: pointer; }
+
+.form-actions {
+  display: flex; gap: 8px;
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+.form-actions button {
+  padding: 7px 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 13px;
+  font-family: var(--font);
+  cursor: pointer;
+  transition: all var(--transition);
+}
+.form-actions .btn-cancel {
+  background: var(--surface);
+  color: var(--text-secondary);
+}
+.form-actions .btn-cancel:hover { background: var(--surface-hover); }
+.form-actions .btn-primary {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+.form-actions .btn-primary:hover { opacity: 0.85; }
+
+/* ===== 导入导出菜单 ===== */
+.dropdown-menu {
+  position: absolute;
+  top: 100%; right: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+  min-width: 140px;
+  z-index: 100;
+  display: none;
+  overflow: hidden;
+}
+.dropdown-menu.open { display: block; }
+.dropdown-item {
+  padding: 8px 14px;
+  font-size: 13px;
+  color: var(--text);
+  cursor: pointer;
+  transition: background var(--transition);
+  border: none; background: none;
+  width: 100%; text-align: left;
+  font-family: var(--font);
+}
+.dropdown-item:hover { background: var(--surface-hover); }
+
+/* ===== 通知 Toast ===== */
+.toast {
+  position: fixed; bottom: 24px; left: 50%;
+  transform: translateX(-50%);
+  background: var(--text);
+  color: var(--bg);
+  padding: 10px 20px;
+  border-radius: 20px;
+  font-size: 13px;
+  z-index: 2000;
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: none;
+}
+.toast.show { opacity: 1; }
+
+/* ===== 加载状态 ===== */
+.loading {
+  display: flex; align-items: center; justify-content: center;
+  height: 200px; color: var(--text-secondary);
+  font-size: 13px;
+}
+.loading::after {
+  content: '';
+  width: 20px; height: 20px;
+  margin-left: 8px;
+  border: 2px solid var(--border);
+  border-top-color: var(--brand);
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ===== 用户状态栏 ===== */
+.user-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+.user-bar .user-email {
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.user-bar .login-btn,
+.user-bar .logout-btn {
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-family: var(--font);
+  cursor: pointer;
+  transition: all var(--transition);
+}
+.user-bar .login-btn:hover,
+.user-bar .logout-btn:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+/* ===== 登录弹窗 ===== */
+.auth-modal .modal {
+  max-width: 400px;
+}
+.auth-modal .form-group input {
+  background: var(--bg);
+}
+.auth-modal .auth-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.auth-modal .auth-tab {
+  padding: 5px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-family: var(--font);
+  cursor: pointer;
+  transition: all var(--transition);
+}
+.auth-modal .auth-tab.active {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+
+/* ===== 回收站 ===== */
+.nav-item.recycle-bin {
+  margin-top: 8px;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  border-radius: var(--radius);
+}
+.nav-item.recycle-bin.active {
+  background: var(--brand-light);
+  color: var(--brand-text);
+}
+.list-item.deleted {
+  background: var(--surface-hover);
+  opacity: 0.7;
+}
+.list-item.deleted .item-title {
+  text-decoration: line-through;
+  color: var(--text-secondary);
+}
+.item-restore,
+.item-perm-del {
+  width: 24px; height: 24px;
+  border: none; border-radius: 4px;
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  font-size: 14px;
+  display: none; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.list-item:hover .item-restore,
+.list-item:hover .item-perm-del {
+  display: flex;
+}
+.item-restore:hover {
+  background: #E5FFE8;
+  color: #1AE84A;
+}
+.item-perm-del:hover {
+  background: #FFE5E5;
+  color: #E84A3A;
+}
+
+/* ===== 响应式 ===== */
+@media (max-width: 768px) {
+  #sidebar { width: 56px; min-width: 56px; }
+  #sidebar .nav-item .name,
+  #sidebar .nav-item .count,
+  #sidebar .nav-section-header span,
+  #sidebar .sidebar-header .logo span,
+  #sidebar .nav-item .nav-actions { display: none; }
+  #sidebar .nav-item.sub-folder { display: none; }
+  .nav-section-header { justify-content: center; }
+  .sidebar-header { padding: 14px 8px; justify-content: center; }
+  #content-header { padding: 12px 16px; flex-wrap: wrap; gap: 8px; }
+  #content-area { padding: 0 16px 16px; }
+  #topbar { padding: 0 16px; }
+  #search-box { max-width: 200px; }
+  .grid-view { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+}
+
+/* ===== 文件夹编辑行 ===== */
+.folder-edit-row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 4px 16px 4px 36px;
+}
+.folder-edit-row input {
+  flex: 1;
+  padding: 4px 8px;
+  border: 1px solid var(--brand);
+  border-radius: 4px;
+  font-size: 12px;
+  font-family: var(--font);
+  color: var(--text);
+  background: var(--surface);
+  outline: none;
+}
+.folder-edit-row button {
+  padding: 3px 10px;
+  border: none; border-radius: 4px;
+  font-size: 11px;
+  cursor: pointer;
+  font-family: var(--font);
+}
+.folder-edit-row .save-btn { background: var(--brand); color: #fff; }
+.folder-edit-row .cancel-btn { background: var(--surface-hover); color: var(--text-secondary); }
+
+/* ===== 拖拽覆盖层 ===== */
+.drop-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(75, 63, 227, 0.15);
+  z-index: 3000;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  border: 4px dashed var(--brand);
+  margin: 8px;
+  border-radius: 12px;
+}
+.drop-overlay.show { display: flex; }
+.drop-overlay .drop-text {
+  background: var(--surface);
+  padding: 24px 48px;
+  border-radius: var(--radius-lg);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--brand-text);
+  box-shadow: var(--shadow-lg);
+}
+
+/* ===== 上传进度条 ===== */
+.upload-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--surface-hover);
+  z-index: 2001;
+  overflow: hidden;
+  display: none;
+}
+.upload-progress.show { display: block; }
+.upload-progress .progress-bar {
+  height: 100%;
+  background: var(--brand);
+  width: 0%;
+  transition: width 0.3s ease;
+}
+
+/* ===== 上传按钮 ===== */
+.upload-btn {
+  padding: 5px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  font-family: var(--font);
+  cursor: pointer;
+  display: flex; align-items: center; gap: 4px;
+  transition: all var(--transition);
+}
+.upload-btn:hover { background: var(--surface-hover); }
+
+/* ===== 标签筛选栏 ===== */
+.tag-filter-bar {
+  padding: 0 24px 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  flex-shrink: 0;
+}
+.tag-filter-bar .filter-label {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-right: 4px;
+}
+.tag-pill {
+  padding: 3px 12px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+  transition: all var(--transition);
+  font-family: var(--font);
+}
+.tag-pill:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+.tag-pill.active {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+.tag-pill.all-btn {
+  font-weight: 500;
+}
+
+/* ===== 书籍详情弹窗 ===== */
+.book-detail-modal .modal {
+  max-width: 720px;
+  padding: 0;
+  overflow: hidden;
+}
+.book-detail-body {
+  display: flex;
+  gap: 24px;
+  padding: 24px;
+}
+.book-detail-cover {
+  flex-shrink: 0;
+  width: 200px;
+  height: 280px;
+  border-radius: var(--radius);
+  background: var(--surface-hover);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 64px;
+  overflow: hidden;
+}
+.book-detail-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.book-detail-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.book-detail-info .book-title {
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.3;
+}
+.book-detail-info .book-author {
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+.book-detail-info .book-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.book-detail-info .book-tags .tag-pill {
+  cursor: default;
+}
+.book-detail-info .book-desc {
+  font-size: 13px;
+  color: var(--text);
+  line-height: 1.6;
+  flex: 1;
+  overflow-y: auto;
+  max-height: 180px;
+}
+.book-detail-actions {
+  display: flex;
+  gap: 8px;
+  padding-top: 8px;
+}
+.book-detail-actions button {
+  padding: 8px 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 13px;
+  font-family: var(--font);
+  cursor: pointer;
+  transition: all var(--transition);
+}
+.book-detail-actions .btn-read {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+.book-detail-actions .btn-read:hover { opacity: 0.85; }
+.book-detail-actions .btn-download {
+  background: var(--surface);
+  color: var(--text);
+}
+.book-detail-actions .btn-download:hover { background: var(--surface-hover); }
+
+/* ===== 封面上传预览 ===== */
+.cover-preview {
+  width: 120px;
+  height: 160px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-hover);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.cover-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.cover-preview .cover-placeholder {
+  font-size: 40px;
+  color: var(--text-tertiary);
+}
+.book-meta-row {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+.book-meta-fields {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ===== EPUB 阅读器弹窗 ===== */
+.reader-modal .modal {
+  max-width: 960px;
+  width: 95%;
+  height: 90vh;
+  max-height: 90vh;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.reader-header {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+.reader-header .reader-title {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+}
+.reader-header .reader-close {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.reader-header .reader-close:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+#readerArea {
+  flex: 1;
+  overflow: auto;
+  background: var(--bg);
+}
+#readerArea iframe {
+  width: 100%;
+  height: 100%;
+  border: none;
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- 侧边栏 -->
+  <aside id="sidebar">
+    <div class="sidebar-header">
+      <div class="logo">
+        <div class="logo-icon">W</div>
+        <span>工作台</span>
+      </div>
+      <div class="header-actions" style="position:relative">
+        <button class="header-btn" onclick="App.toggleMenu()" title="更多">⋯</button>
+        <div class="dropdown-menu" id="menuDropdown">
+          <button class="dropdown-item" onclick="App.exportJSON()">导出 JSON</button>
+          <button class="dropdown-item" onclick="App.importJSON()">导入 JSON</button>
+          <hr style="border:none;border-top:1px solid var(--border);margin:4px 0">
+          <button class="dropdown-item" onclick="App.resetData()" style="color:#E84A3A">重置数据</button>
+        </div>
+      </div>
+    </div>
+    <div id="nav-scroll"></div>
+    <div style="padding: 8px; border-top: 1px solid var(--border);">
+      <div class="nav-item recycle-bin ${UI.currentCategoryId === '__recycle__' ? 'active' : ''}" onclick="App.selectCategory('__recycle__')">
+        <span class="icon">🗑️</span>
+        <span class="name">回收站</span>
+        <span class="count" id="recycleCount">0</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 主区域 -->
+  <main id="main">
+    <div id="topbar">
+      <input id="search-box" type="text" placeholder="搜索所有内容..." oninput="App.search(this.value)">
+      <div class="user-bar" id="userBar">
+        <button class="login-btn" onclick="App.showAuthModal()">登录</button>
+      </div>
+      <button class="theme-btn" onclick="App.toggleTheme()" id="themeBtn" title="切换主题">☀️</button>
+    </div>
+    <div id="content-header">
+      <div id="content-title">工作成果</div>
+      <div class="content-actions">
+        <div class="view-toggle" id="viewToggle">
+          <button class="view-btn active" data-view="list" onclick="App.switchView('list')">📋 列表</button>
+          <button class="view-btn" data-view="grid" onclick="App.switchView('grid')">🖼 画册</button>
+          <button class="view-btn" data-view="kanban" onclick="App.switchView('kanban')">📌 看板</button>
+        </div>
+        <button class="upload-btn" id="uploadBookBtn" onclick="App.triggerBookUpload()" style="display:none">📤 上传</button>
+        <button class="add-btn" onclick="App.showItemModal()">+ 新建</button>
+      </div>
+    </div>
+    <div id="tagFilterBar" style="display:none"></div>
+    <div id="content-area"></div>
+  </main>
+</div>
+
+<!-- 弹窗 -->
+<div class="modal-overlay" id="itemModal">
+  <div class="modal">
+    <div class="modal-title" id="modalTitle">新建条目</div>
+    <div class="form-group">
+      <label>标题</label>
+      <input id="itemTitle" placeholder="输入标题...">
+    </div>
+    <div class="form-group">
+      <label>内容</label>
+      <textarea id="itemContent" placeholder="输入内容..."></textarea>
+    </div>
+    <div class="form-group">
+      <label>类型</label>
+      <select id="itemType">
+        <option value="note">📝 笔记</option>
+        <option value="book">📚 书籍</option>
+        <option value="file">📎 文件</option>
+        <option value="health">🏃 健康</option>
+        <option value="record">📅 记录</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>标签（逗号分隔）</label>
+      <input id="itemTags" placeholder="标签1, 标签2">
+    </div>
+    <div class="form-group" id="extraFields" style="display:none">
+      <label>额外信息</label>
+      <input id="itemExtra" placeholder="作者/链接/日期...">
+    </div>
+    <div class="form-actions">
+      <button class="btn-cancel" onclick="App.closeModal()">取消</button>
+      <button class="btn-primary" onclick="App.saveItem()">保存</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="folderModal">
+  <div class="modal" style="max-width:380px">
+    <div class="modal-title" id="folderModalTitle">新建文件夹</div>
+    <div class="form-group">
+      <label>名称</label>
+      <input id="folderName" placeholder="输入文件夹名称...">
+    </div>
+    <div class="form-actions">
+      <button class="btn-cancel" onclick="App.closeFolderModal()">取消</button>
+      <button class="btn-primary" onclick="App.saveFolder()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 登录弹窗 -->
+<div class="modal-overlay auth-modal" id="authModal">
+  <div class="modal">
+    <div class="modal-title">账号登录</div>
+    <div class="auth-tabs">
+      <button class="auth-tab active" id="loginTab" onclick="App.switchAuthTab('login')">登录</button>
+      <button class="auth-tab" id="registerTab" onclick="App.switchAuthTab('register')">注册</button>
+    </div>
+    <div class="form-group">
+      <label>邮箱</label>
+      <input id="authEmail" type="email" placeholder="your@email.com">
+    </div>
+    <div class="form-group">
+      <label>密码</label>
+      <input id="authPassword" type="password" placeholder="输入密码...">
+    </div>
+    <div class="form-actions">
+      <button class="btn-cancel" onclick="App.closeAuthModal()">取消</button>
+      <button class="btn-primary" id="authActionBtn" onclick="App.submitAuth()">登录</button>
+    </div>
+  </div>
+</div>
+
+<!-- 隐藏的文件输入 -->
+<input type="file" id="fileInput" accept=".json" style="display:none" onchange="App.handleImport(event)">
+<input type="file" id="bookFileInput" accept=".pdf,.epub,.mobi,.txt,.azw3" style="display:none" onchange="App.handleBookFileSelect(event)">
+
+<!-- 拖拽覆盖层 -->
+<div class="drop-overlay" id="dropOverlay">
+  <div class="drop-text">📚 松开以上传书籍</div>
+</div>
+
+<!-- 上传进度条 -->
+<div class="upload-progress" id="uploadProgress">
+  <div class="progress-bar" id="progressBar"></div>
+</div>
+
+<!-- 书籍元数据弹窗 -->
+<div class="modal-overlay" id="bookMetaModal">
+  <div class="modal">
+    <div class="modal-title">书籍信息</div>
+    <div class="book-meta-row">
+      <div class="cover-preview" id="coverPreview">
+        <span class="cover-placeholder">📚</span>
+      </div>
+      <div class="book-meta-fields">
+        <div class="form-group">
+          <label>书名</label>
+          <input id="bookMetaTitle" placeholder="输入书名...">
+        </div>
+        <div class="form-group">
+          <label>作者</label>
+          <input id="bookMetaAuthor" placeholder="输入作者...">
+        </div>
+        <div class="form-group">
+          <label>分类标签（逗号分隔）</label>
+          <input id="bookMetaTags" placeholder="小说, 技术, 历史...">
+        </div>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>简介</label>
+      <textarea id="bookMetaDesc" placeholder="输入书籍简介..." rows="3"></textarea>
+    </div>
+    <div class="form-actions">
+      <button class="btn-cancel" onclick="App.closeBookMetaModal()">取消</button>
+      <button class="btn-primary" onclick="App.confirmBookUpload()">确认上传</button>
+    </div>
+  </div>
+</div>
+
+<!-- 编辑书籍弹窗 -->
+<div class="modal-overlay" id="editBookModal">
+  <div class="modal" style="max-width:480px">
+    <div class="modal-title">编辑书籍</div>
+    <div class="form-group">
+      <label>书名</label>
+      <input id="editBookTitle" placeholder="输入书名...">
+    </div>
+    <div class="form-group">
+      <label>作者</label>
+      <input id="editBookAuthor" placeholder="输入作者...">
+    </div>
+    <div class="form-group">
+      <label>分类标签（逗号分隔）</label>
+      <input id="editBookTags" placeholder="小说, 技术, 历史...">
+    </div>
+    <div class="form-group">
+      <label>简介</label>
+      <textarea id="editBookDesc" placeholder="输入书籍简介..." rows="3"></textarea>
+    </div>
+    <div class="form-actions">
+      <button class="btn-cancel" onclick="App.closeEditBookModal()">取消</button>
+      <button class="btn-primary" onclick="App.saveEditBook()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 书籍详情弹窗 -->
+<div class="modal-overlay book-detail-modal" id="bookDetailModal">
+  <div class="modal" style="max-width:640px;max-height:85vh">
+    <div class="book-detail-body">
+      <div class="book-detail-cover" id="bookDetailCover">
+        <span>📚</span>
+      </div>
+      <div class="book-detail-info">
+        <div class="book-title" id="bookDetailTitle">书名</div>
+        <div class="book-author" id="bookDetailAuthor">作者</div>
+        <div class="book-tags" id="bookDetailTags"></div>
+        <div class="book-desc" id="bookDetailDesc">书籍简介</div>
+        <div class="book-detail-actions">
+          <button class="btn-read" onclick="App.openBookReader()">打开阅读</button>
+          <button class="btn-download" onclick="App.downloadBook()">下载</button>
+          <button class="btn-download" onclick="App.openEditBookModal()" style="background:var(--brand);color:#fff;border-color:var(--brand)">编辑</button>
+          <button class="btn-download" onclick="App.closeBookDetailModal()" style="margin-left:auto">关闭</button>
+        </div>
+      </div>
+    </div>
+    <!-- 读书笔记区域 -->
+    <div class="book-notes-section" style="border-top:1px solid var(--border);margin-top:16px;padding-top:16px;max-height:280px;overflow-y:auto">
+      <div style="font-weight:600;font-size:14px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between">
+        <span>📝 读书笔记</span>
+        <span id="bookNotesCount" style="font-size:12px;color:var(--text-tertiary)">0 条</span>
+      </div>
+      <div id="bookNotesList" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px"></div>
+      <div style="display:flex;gap:8px">
+        <input id="bookNoteInput" type="text" placeholder="写下一条笔记..." style="flex:1;padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius);font-size:13px;font-family:var(--font);color:var(--text);background:var(--bg);outline:none" onkeydown="if(event.key==='Enter')App.addBookNote()">
+        <button onclick="App.addBookNote()" style="padding:6px 14px;border:none;border-radius:var(--radius);background:var(--brand);color:#fff;font-size:13px;font-family:var(--font);cursor:pointer">添加</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 阅读器弹窗 -->
+<div class="modal-overlay reader-modal" id="readerModal">
+  <div class="modal">
+    <div class="reader-header">
+      <span class="reader-title" id="readerTitle">阅读</span>
+      <button class="reader-close" onclick="App.closeReader()">✕</button>
+    </div>
+    <div id="readerArea"></div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ============================================================
+// 配置
+// ============================================================
+const CONFIG = {
+  supabaseUrl: 'https://cjpngnkfqbahtrehprb.supabase.co',
+  supabaseKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNqanBuZ25rZnFiYXdpaHJlcHJiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQxODAwMzYsImV4cCI6MjA5OTc1NjAzNn0.nOTtooOxQ3lefeH_ANOgRbnWNrsKefBwJ54cO4fiQvo',
+  defaultCategories: [
+    { section: 'work', name: '工作成果', icon: '📊', sort_order: 0 },
+    { section: 'work', name: '重要文件', icon: '📁', sort_order: 1 },
+    { section: 'life', name: '图书馆',   icon: '📚', sort_order: 0 },
+    { section: 'life', name: '健康',     icon: '🏃', sort_order: 1 },
+    { section: 'life', name: '生活记录', icon: '📝', sort_order: 2 },
+  ]
+};
+
+// ============================================================
+// 工具函数
+// ============================================================
+const Util = {
+  uuid: () => crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+    const r = Math.random()*16|0; return (c==='x'?r:(r&0x3|0x8)).toString(16);
+  }),
+  now: () => new Date().toISOString(),
+  escape: str => {
+    const d = document.createElement('div');
+    d.textContent = str; return d.innerHTML;
+  },
+  toast: msg => {
+    const t = document.getElementById('toast');
+    t.textContent = msg; t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2500);
+  },
+  debounce: (fn, ms) => {
+    let timer; return (...args) => { clearTimeout(timer); timer = setTimeout(() => fn(...args), ms); };
+  }
+};
+
+// ============================================================
+// Supabase 初始化
+// ============================================================
+let _supabase = null;
+let currentUser = null;
+
+async function initSupabase() {
+  _supabase = window.supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseKey, {
+    auth: { persistSession: true, autoRefreshToken: true }
+  });
+
+  // 先检查已有会话
+  const { data: { session } } = await _supabase.auth.getSession();
+  if (session?.user) {
+    currentUser = session.user;
+    _supabase.auth.onAuthStateChange((_event, newSession) => {
+      currentUser = newSession?.user || null;
+      App.updateUserBar();
+      if (currentUser) Data.syncFromSupabase().then(() => { UI.renderSidebar(); UI.renderContent(); });
+    });
+    return true;
+  }
+
+  // 没有会话则匿名登录
+  const { data: { session: anonSession }, error } = await _supabase.auth.signInAnonymously();
+  if (error) {
+    console.warn('Supabase auth failed, using offline mode:', error.message);
+    return false;
+  }
+  currentUser = anonSession.user;
+  _supabase.auth.onAuthStateChange((_event, newSession) => {
+    currentUser = newSession?.user || null;
+    App.updateUserBar();
+    if (currentUser) Data.syncFromSupabase().then(() => { UI.renderSidebar(); UI.renderContent(); });
+  });
+  return true;
+}
+
+// ============================================================
+// IndexedDB 本地缓存
+// ============================================================
+const Cache = {
+  DB_NAME: 'WorkbenchCache',
+  DB_VER: 1,
+  db: null,
+
+  async open() {
+    if (this.db) return this.db;
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(this.DB_NAME, this.DB_VER);
+      req.onupgradeneeded = e => {
+        const db = e.target.result;
+        if (!db.objectStoreNames.contains('categories')) {
+          db.createObjectStore('categories', { keyPath: 'id' });
+        }
+        if (!db.objectStoreNames.contains('items')) {
+          db.createObjectStore('items', { keyPath: 'id' });
+        }
+        if (!db.objectStoreNames.contains('meta')) {
+          db.createObjectStore('meta', { keyPath: 'key' });
+        }
+      };
+      req.onsuccess = e => { this.db = e.target.result; resolve(this.db); };
+      req.onerror = e => reject(e.target.error);
+    });
+  },
+
+  async getAll(store) {
+    const db = await this.open();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(store, 'readonly');
+      const req = tx.objectStore(store).getAll();
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  },
+
+  async get(store, id) {
+    const db = await this.open();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(store, 'readonly');
+      const req = tx.objectStore(store).get(id);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  },
+
+  async put(store, data) {
+    const db = await this.open();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(store, 'readwrite');
+      const req = tx.objectStore(store).put(data);
+      req.onsuccess = () => resolve();
+      req.onerror = () => reject(req.error);
+    });
+  },
+
+  async remove(store, id) {
+    const db = await this.open();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(store, 'readwrite');
+      const req = tx.objectStore(store).delete(id);
+      req.onsuccess = () => resolve();
+      req.onerror = () => reject(req.error);
+    });
+  },
+
+  async clear(store) {
+    const db = await this.open();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(store, 'readwrite');
+      const req = tx.objectStore(store).clear();
+      req.onsuccess = () => resolve();
+      req.onerror = () => reject(req.error);
+    });
+  },
+
+  async putMeta(key, value) {
+    const db = await this.open();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction('meta', 'readwrite');
+      const req = tx.objectStore('meta').put({ key, value });
+      req.onsuccess = () => resolve();
+      req.onerror = () => reject(req.error);
+    });
+  },
+
+  async getMeta(key) {
+    const db = await this.open();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction('meta', 'readonly');
+      const req = tx.objectStore('meta').get(key);
+      req.onsuccess = () => resolve(req.result?.value);
+      req.onerror = () => reject(req.error);
+    });
+  }
+};
+
+// ============================================================
+// 数据层
+// ============================================================
+const Data = {
+  categories: [],
+  items: [],
+
+  async init() {
+    const online = currentUser !== null;
+    if (online) {
+      await this.syncFromSupabase();
+    } else {
+      await this.loadFromCache();
+    }
+    // 检查是否需要种子数据
+    if (this.categories.length === 0) {
+      await this.seedDefaults();
+    }
+  },
+
+  async syncFromSupabase() {
+    try {
+      const [catRes, itemRes] = await Promise.all([
+        _supabase.from('categories').select('*').eq('user_id', currentUser.id).order('sort_order'),
+        _supabase.from('items').select('*').eq('user_id', currentUser.id).order('updated_at', { ascending: false })
+      ]);
+      if (catRes.data) this.categories = catRes.data;
+      if (itemRes.data) {
+        // 合并保留本地 deleted_at（Supabase 可能返回 null）
+        const remoteMap = new Map(itemRes.data.map(i => [i.id, i]));
+        this.items = this.items.map(local => {
+          const remote = remoteMap.get(local.id);
+          if (remote) {
+            // 保留本地 deleted_at 如果远程为 null 且本地有值（避免同步时意外恢复）
+            if (local.deleted_at && !remote.deleted_at) remote.deleted_at = local.deleted_at;
+            return remote;
+          }
+          return local;
+        });
+        // 添加远程新增项
+        itemRes.data.forEach(i => {
+          if (!this.items.find(l => l.id === i.id)) this.items.push(i);
+        });
+      }
+      // 写入缓存
+      await Promise.all([
+        Cache.clear('categories'),
+        Cache.clear('items'),
+        ...this.categories.map(c => Cache.put('categories', c)),
+        ...this.items.map(i => Cache.put('items', i))
+      ]);
+    } catch (e) {
+      console.warn('Supabase sync failed, falling back to cache:', e);
+      await this.loadFromCache();
+    }
+  },
+
+  async loadFromCache() {
+    this.categories = await Cache.getAll('categories');
+    this.items = await Cache.getAll('items');
+  },
+
+  async seedDefaults() {
+    const now = Util.now();
+    const userId = currentUser?.id || 'offline';
+    const defaults = CONFIG.defaultCategories.map((c, i) => ({
+      id: Util.uuid(),
+      name: c.name,
+      section: c.section,
+      parent_id: null,
+      sort_order: c.sort_order,
+      icon: c.icon,
+      created_at: now,
+      user_id: userId
+    }));
+    this.categories = defaults;
+    if (currentUser) {
+      try {
+        const { error } = await _supabase.from('categories').insert(defaults);
+        if (error) console.warn('Seed error:', error);
+      } catch (e) { console.warn('Seed failed:', e); }
+    }
+    await Promise.all(defaults.map(c => Cache.put('categories', c)));
+  },
+
+  // 分类管理
+  async addCategory(name, section, icon = '📁') {
+    const now = Util.now();
+    const userId = currentUser?.id || 'offline';
+    const cat = {
+      id: Util.uuid(), name, section, parent_id: null,
+      sort_order: this.categories.filter(c => c.section === section).length,
+      icon, created_at: now, user_id: userId
+    };
+    this.categories.push(cat);
+    if (currentUser) {
+      try { await _supabase.from('categories').insert(cat); } catch (e) { console.warn(e); }
+    }
+    await Cache.put('categories', cat);
+    return cat;
+  },
+
+  async renameCategory(id, name) {
+    const cat = this.categories.find(c => c.id === id);
+    if (!cat) return;
+    cat.name = name;
+    if (currentUser) {
+      try { await _supabase.from('categories').update({ name }).eq('id', id); } catch (e) { console.warn(e); }
+    }
+    await Cache.put('categories', cat);
+  },
+
+  async removeCategory(id) {
+    this.categories = this.categories.filter(c => c.id !== id);
+    this.items = this.items.filter(i => i.category_id !== id);
+    if (currentUser) {
+      try {
+        await _supabase.from('items').delete().eq('category_id', id);
+        await _supabase.from('categories').delete().eq('id', id);
+      } catch (e) { console.warn(e); }
+    }
+    await Cache.remove('categories', id);
+    const toDel = this.items.filter(i => i.category_id === id);
+    await Promise.all(toDel.map(i => Cache.remove('items', i.id)));
+  },
+
+  // 条目管理
+  async addItem(data) {
+    const now = Util.now();
+    const userId = currentUser?.id || 'offline';
+    const item = {
+      id: Util.uuid(),
+      category_id: data.category_id,
+      title: data.title || '',
+      content: data.content || '',
+      type: data.type || 'note',
+      tags: data.tags || [],
+      metadata: data.metadata || {},
+      cover_url: data.cover_url || '',
+      created_at: now,
+      updated_at: now,
+      user_id: userId
+    };
+    this.items.unshift(item);
+    if (currentUser) {
+      try { await _supabase.from('items').insert(item); } catch (e) { console.warn(e); }
+    }
+    await Cache.put('items', item);
+    return item;
+  },
+
+  async updateItem(id, data) {
+    const idx = this.items.findIndex(i => i.id === id);
+    if (idx === -1) return;
+    const updated = { ...this.items[idx], ...data, updated_at: Util.now() };
+    this.items[idx] = updated;
+    if (currentUser) {
+      try { await _supabase.from('items').update(updated).eq('id', id); } catch (e) { console.warn(e); }
+    }
+    await Cache.put('items', updated);
+    return updated;
+  },
+
+  async removeItem(id) {
+    const idx = this.items.findIndex(i => i.id === id);
+    if (idx === -1) return;
+    const now = Util.now();
+    this.items[idx].deleted_at = now;
+    if (currentUser) {
+      try { await _supabase.from('items').update({ deleted_at: now }).eq('id', id); } catch (e) { console.warn(e); }
+    }
+    await Cache.put('items', this.items[idx]);
+  },
+
+  async restoreItem(id) {
+    const idx = this.items.findIndex(i => i.id === id);
+    if (idx === -1) return;
+    delete this.items[idx].deleted_at;
+    if (currentUser) {
+      try { await _supabase.from('items').update({ deleted_at: null }).eq('id', id); } catch (e) { console.warn(e); }
+    }
+    await Cache.put('items', this.items[idx]);
+  },
+
+  async permanentDeleteItem(id) {
+    this.items = this.items.filter(i => i.id !== id);
+    if (currentUser) {
+      try { await _supabase.from('items').delete().eq('id', id); } catch (e) { console.warn(e); }
+    }
+    await Cache.remove('items', id);
+  },
+
+  getItemsByCategory(catId, includeDeleted = false) {
+    return this.items.filter(i => i.category_id === catId && (includeDeleted || !i.deleted_at));
+  },
+
+  getDeletedItems() {
+    return this.items.filter(i => i.deleted_at).sort((a, b) => new Date(b.deleted_at) - new Date(a.deleted_at));
+  },
+
+  searchItems(query) {
+    if (!query.trim()) return null;
+    const q = query.toLowerCase();
+    return this.items.filter(i =>
+      i.title.toLowerCase().includes(q) ||
+      i.content.toLowerCase().includes(q) ||
+      (i.tags && i.tags.some(t => t.toLowerCase().includes(q)))
+    );
+  }
+};
+
+// ============================================================
+// UI 渲染
+// ============================================================
+const UI = {
+  currentCategoryId: null,
+  currentView: 'list',
+
+  renderSidebar() {
+    const nav = document.getElementById('nav-scroll');
+    const sections = ['work', 'life'];
+    const sectionLabels = { work: '工作', life: '生活' };
+    const sectionIcons = { work: '💼', life: '🏠' };
+
+    nav.innerHTML = sections.map(section => {
+      const cats = Data.categories.filter(c => c.section === section && !c.parent_id);
+      return `
+        <div class="nav-section">
+          <div class="nav-section-header">
+            <span>${sectionIcons[section]} ${sectionLabels[section]}</span>
+            <button class="add-folder-btn" onclick="App.showFolderModal('${section}')" title="添加文件夹">+</button>
+          </div>
+          ${cats.map(cat => `
+            <div class="nav-item ${this.currentCategoryId === cat.id ? 'active' : ''}" 
+                 onclick="App.selectCategory('${cat.id}')" data-id="${cat.id}">
+              <span class="icon">${cat.icon || '📁'}</span>
+              <span class="name">${Util.escape(cat.name)}</span>
+              <span class="count">${Data.getItemsByCategory(cat.id).length}</span>
+              <span class="nav-actions">
+                <button class="nav-btn" onclick="event.stopPropagation();App.renameFolder('${cat.id}')" title="重命名">✎</button>
+                <button class="nav-btn" onclick="event.stopPropagation();App.deleteFolder('${cat.id}')" title="删除">✕</button>
+              </span>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }).join('');
+
+    // 更新回收站计数和状态
+    const recycleCount = document.getElementById('recycleCount');
+    if (recycleCount) recycleCount.textContent = Data.getDeletedItems().length;
+    const recycleNav = document.querySelector('.nav-item.recycle-bin');
+    if (recycleNav) recycleNav.classList.toggle('active', this.currentCategoryId === '__recycle__');
+  },
+
+  renderContent() {
+    const area = document.getElementById('content-area');
+
+    // 回收站视图
+    if (this.currentCategoryId === '__recycle__') {
+      document.getElementById('content-title').textContent = '回收站';
+      const items = Data.getDeletedItems();
+      if (items.length === 0) {
+        area.innerHTML = `<div class="empty-state"><div class="empty-icon">🗑️</div><div class="empty-text">回收站是空的</div></div>`;
+        return;
+      }
+      this.renderListView(area, items, true);
+      return;
+    }
+
+    const cat = Data.categories.find(c => c.id === this.currentCategoryId);
+    if (!cat) {
+      area.innerHTML = `<div class="empty-state"><div class="empty-icon">👋</div><div class="empty-text">选择一个分类开始</div></div>`;
+      return;
+    }
+
+    document.getElementById('content-title').textContent = cat.name || '未命名';
+
+    // 图书馆分类使用专门的渲染（包含空状态和标签筛选）
+    if (this.isLibraryCategory()) {
+      this.renderLibraryContent();
+      return;
+    }
+
+    const items = Data.getItemsByCategory(cat.id);
+    if (items.length === 0) {
+      area.innerHTML = `<div class="empty-state"><div class="empty-icon">📂</div><div class="empty-text">这个文件夹还是空的</div><div class="empty-hint">点击右上角「+ 新建」添加内容</div></div>`;
+      return;
+    }
+
+    const view = this.currentView;
+    if (view === 'list') this.renderListView(area, items, false);
+    else if (view === 'grid') this.renderGridView(area, items);
+    else if (view === 'kanban') this.renderKanbanView(area, items);
+  },
+
+  renderListView(area, items, isRecycle = false) {
+    const typeIcons = { note: '📝', book: '📚', file: '📎', health: '🏃', record: '📅' };
+    const typeClasses = { note: 'note', book: 'book', file: 'file', health: 'health', record: 'record' };
+
+    area.innerHTML = `<div class="list-view">${items.map(item => {
+      const icon = typeIcons[item.type] || '📝';
+      const cls = typeClasses[item.type] || 'note';
+      const time = new Date(item.updated_at || item.created_at);
+      const timeStr = `${time.getMonth()+1}/${time.getDate()} ${time.getHours().toString().padStart(2,'0')}:${time.getMinutes().toString().padStart(2,'0')}`;
+      const tags = item.tags && item.tags.length ? item.tags.slice(0,2).join(', ') : '';
+      const deletedCls = item.deleted_at ? 'deleted' : '';
+      if (isRecycle) {
+        return `
+          <div class="list-item deleted">
+            <div class="item-icon ${cls}">${icon}</div>
+            <div class="item-body">
+              <div class="item-title">${Util.escape(item.title || '无标题')}</div>
+              <div class="item-meta">${Util.escape(item.content ? item.content.substring(0, 60) : '')}${tags ? ' · ' + Util.escape(tags) : ''}</div>
+            </div>
+            <div class="item-time">${timeStr}</div>
+            <button class="item-restore" onclick="event.stopPropagation();App.restoreItem('${item.id}')" title="恢复">↩</button>
+            <button class="item-perm-del" onclick="event.stopPropagation();App.permanentDeleteItem('${item.id}')" title="彻底删除">✕</button>
+          </div>
+        `;
+      }
+      return `
+        <div class="list-item ${deletedCls}" onclick="App.editItem('${item.id}')">
+          <div class="item-icon ${cls}">${icon}</div>
+          <div class="item-body">
+            <div class="item-title">${Util.escape(item.title || '无标题')}</div>
+            <div class="item-meta">${Util.escape(item.content ? item.content.substring(0, 60) : '')}${tags ? ' · ' + Util.escape(tags) : ''}</div>
+          </div>
+          <div class="item-time">${timeStr}</div>
+          <button class="item-del" onclick="event.stopPropagation();App.deleteItem('${item.id}')">✕</button>
+        </div>
+      `;
+    }).join('')}</div>`;
+  },
+
+  renderGridView(area, items) {
+    const typeIcons = { note: '📝', book: '📚', file: '📎', health: '🏃', record: '📅' };
+    area.innerHTML = `<div class="grid-view">${items.map(item => {
+      const icon = typeIcons[item.type] || '📝';
+      const time = new Date(item.updated_at || item.created_at);
+      const timeStr = `${time.getFullYear()}-${(time.getMonth()+1).toString().padStart(2,'0')}-${time.getDate().toString().padStart(2,'0')}`;
+      return `
+        <div class="grid-item" onclick="App.editItem('${item.id}')">
+          <div class="grid-cover">${item.cover_url ? `<img src="${Util.escape(item.cover_url)}" alt="">` : icon}</div>
+          <div class="grid-title">${Util.escape(item.title || '无标题')}</div>
+          <div class="grid-meta">${item.type} · ${timeStr}</div>
+          <button class="grid-del" onclick="event.stopPropagation();App.deleteItem('${item.id}')">✕</button>
+        </div>
+      `;
+    }).join('')}</div>`;
+  },
+
+  renderKanbanView(area, items) {
+    const statuses = [
+      { key: 'todo', label: '待处理', color: '#86868B' },
+      { key: 'doing', label: '进行中', color: '#4B3FE3' },
+      { key: 'done', label: '已完成', color: '#1DC981' },
+    ];
+    // 按类型分组
+    const grouped = {};
+    items.forEach(item => {
+      const key = item.type || 'note';
+      if (!grouped[key]) grouped[key] = [];
+      grouped[key].push(item);
+    });
+
+    const typeLabels = { note: '📝 笔记', book: '📚 书籍', file: '📎 文件', health: '🏃 健康', record: '📅 记录' };
+
+    area.innerHTML = `<div class="kanban-view">${
+      Object.entries(grouped).length > 0
+        ? Object.entries(grouped).map(([type, typeItems]) => `
+          <div class="kanban-col">
+            <div class="kanban-col-header">
+              <span>${typeLabels[type] || type}</span>
+              <span class="count">${typeItems.length}</span>
+            </div>
+            <div class="kanban-items">
+              ${typeItems.map(item => {
+                const time = new Date(item.updated_at || item.created_at);
+                const timeStr = `${time.getMonth()+1}/${time.getDate()}`;
+                return `
+                  <div class="kanban-card" onclick="App.editItem('${item.id}')">
+                    <div class="card-title">${Util.escape(item.title || '无标题')}</div>
+                    <div class="card-meta">${timeStr}</div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `).join('')
+        : `<div class="empty-state" style="width:100%"><div class="empty-text">暂无数据</div></div>`
+    }</div>`;
+  }
+};
+
+// ============================================================
+// 应用控制器
+// ============================================================
+const App = {
+  loading: false,
+  editingItemId: null,
+  editingFolderId: null,
+  folderSection: 'work',
+
+  async init() {
+    document.getElementById('content-area').innerHTML = '<div class="loading">加载中</div>';
+    // 初始化 Supabase
+    await initSupabase();
+    // 初始化数据
+    await Data.init();
+    // 设置默认分类
+    const firstCat = Data.categories[0];
+    if (firstCat) {
+      UI.currentCategoryId = firstCat.id;
+    }
+    // 渲染
+    UI.renderSidebar();
+    UI.renderContent();
+    this.updateUserBar();
+    // 设置主题
+    const savedTheme = localStorage.getItem('wb_theme') || 'light';
+    document.documentElement.setAttribute('data-theme', savedTheme);
+    document.getElementById('themeBtn').textContent = savedTheme === 'dark' ? '🌙' : '☀️';
+
+    // 点击外部关闭菜单
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.header-actions')) {
+        document.getElementById('menuDropdown').classList.remove('open');
+      }
+    });
+
+    // 初始化拖拽上传
+    BookUpload.initDragDrop();
+
+    // 初始化 pdf.js worker
+    if (window.pdfjsLib) {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3/build/pdf.worker.min.js';
+    }
+
+    // 初始更新上传按钮状态
+    this._updateUploadButton();
+  },
+
+  selectCategory(id) {
+    UI.currentCategoryId = id;
+    UI.selectedTags = [];
+    // 进入图书馆时自动切换到画册视图
+    if (UI.isLibraryCategory && UI.isLibraryCategory()) {
+      this.switchView('grid');
+    }
+    UI.renderSidebar();
+    UI.renderContent();
+    UI.renderTagFilterBar();
+    this._updateUploadButton();
+  },
+
+  switchView(view) {
+    UI.currentView = view;
+    document.querySelectorAll('.view-btn').forEach(b => b.classList.toggle('active', b.dataset.view === view));
+    UI.renderContent();
+    UI.renderTagFilterBar();
+  },
+
+  search: Util.debounce(function(query) {
+    if (!query.trim()) {
+      UI.renderContent();
+      return;
+    }
+    const results = Data.searchItems(query);
+    const area = document.getElementById('content-area');
+    if (!results || results.length === 0) {
+      area.innerHTML = `<div class="empty-state"><div class="empty-icon">🔍</div><div class="empty-text">没有找到相关内容</div></div>`;
+      return;
+    }
+    document.getElementById('content-title').textContent = `搜索: "${query}"`;
+    UI.renderListView(area, results);
+  }, 300),
+
+  // 条目 CRUD
+  showItemModal(item) {
+    this.editingItemId = item?.id || null;
+    document.getElementById('modalTitle').textContent = item ? '编辑条目' : '新建条目';
+    document.getElementById('itemTitle').value = item?.title || '';
+    document.getElementById('itemContent').value = item?.content || '';
+    document.getElementById('itemType').value = item?.type || 'note';
+    document.getElementById('itemTags').value = item?.tags ? item.tags.join(', ') : '';
+    document.getElementById('itemExtra').value = '';
+    document.getElementById('extraFields').style.display = 'none';
+    document.getElementById('itemModal').classList.add('open');
+    document.getElementById('itemTitle').focus();
+  },
+
+  editItem(id) {
+    const item = Data.items.find(i => i.id === id);
+    if (item) this.showItemModal(item);
+  },
+
+  async saveItem() {
+    const title = document.getElementById('itemTitle').value.trim();
+    const content = document.getElementById('itemContent').value.trim();
+    const type = document.getElementById('itemType').value;
+    const tags = document.getElementById('itemTags').value.split(',').map(t => t.trim()).filter(Boolean);
+    const catId = UI.currentCategoryId || Data.categories[0]?.id;
+    if (!catId) { Util.toast('请先选择一个分类'); return; }
+    if (!title && !content) { Util.toast('标题或内容不能为空'); return; }
+
+    if (this.editingItemId) {
+      await Data.updateItem(this.editingItemId, { title, content, type, tags });
+      Util.toast('已更新');
+    } else {
+      await Data.addItem({ category_id: catId, title, content, type, tags });
+      Util.toast('已添加');
+    }
+    this.closeModal();
+    UI.renderSidebar();
+    UI.renderContent();
+    UI.renderTagFilterBar();
+  },
+
+  async deleteItem(id) {
+    if (!confirm('确定删除这条记录吗？')) return;
+    await Data.removeItem(id);
+    UI.renderSidebar();
+    UI.renderContent();
+    UI.renderTagFilterBar();
+    Util.toast('已删除');
+  },
+
+  closeModal() {
+    document.getElementById('itemModal').classList.remove('open');
+    this.editingItemId = null;
+  },
+
+  // 文件夹 CRUD
+  showFolderModal(section) {
+    this.folderSection = section;
+    document.getElementById('folderModalTitle').textContent = '新建文件夹';
+    document.getElementById('folderName').value = '';
+    this.editingFolderId = null;
+    document.getElementById('folderModal').classList.add('open');
+    document.getElementById('folderName').focus();
+  },
+
+  async saveFolder() {
+    const name = document.getElementById('folderName').value.trim();
+    if (!name) { Util.toast('请输入文件夹名称'); return; }
+    const section = this.folderSection;
+    await Data.addCategory(name, section, '📁');
+    this.closeFolderModal();
+    UI.renderSidebar();
+    Util.toast('已添加文件夹');
+  },
+
+  async renameFolder(id) {
+    const cat = Data.categories.find(c => c.id === id);
+    if (!cat) return;
+    const newName = prompt('重命名：', cat.name);
+    if (newName && newName.trim() !== cat.name) {
+      await Data.renameCategory(id, newName.trim());
+      UI.renderSidebar();
+      UI.renderContent();
+      Util.toast('已重命名');
+    }
+  },
+
+  async deleteFolder(id) {
+    const cat = Data.categories.find(c => c.id === id);
+    if (!cat) return;
+    if (!confirm(`确定删除文件夹「${cat.name}」及其所有内容吗？`)) return;
+    await Data.removeCategory(id);
+    if (UI.currentCategoryId === id) {
+      const next = Data.categories[0];
+      UI.currentCategoryId = next?.id || null;
+    }
+    UI.renderSidebar();
+    UI.renderContent();
+    Util.toast('已删除文件夹');
+  },
+
+  closeFolderModal() {
+    document.getElementById('folderModal').classList.remove('open');
+    this.editingFolderId = null;
+  },
+
+  // 导入导出
+  async exportJSON() {
+    const data = { categories: Data.categories, items: Data.items, exportedAt: Util.now() };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `workbench-backup-${new Date().toISOString().slice(0,10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    this.closeMenu();
+    Util.toast('导出成功');
+  },
+
+  importJSON() {
+    document.getElementById('fileInput').click();
+    this.closeMenu();
+  },
+
+  async handleImport(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const data = JSON.parse(text);
+      if (!data.categories || !data.items) { throw new Error('格式错误'); }
+      if (!confirm(`将导入 ${data.categories.length} 个分类和 ${data.items.length} 条记录，确定覆盖当前数据吗？`)) return;
+
+      Data.categories = data.categories;
+      Data.items = data.items;
+
+      // 写入缓存
+      await Promise.all([
+        Cache.clear('categories'),
+        Cache.clear('items'),
+        ...data.categories.map(c => Cache.put('categories', c)),
+        ...data.items.map(i => Cache.put('items', i))
+      ]);
+
+      if (currentUser) {
+        try {
+          await _supabase.from('categories').delete().eq('user_id', currentUser.id);
+          await _supabase.from('items').delete().eq('user_id', currentUser.id);
+          await _supabase.from('categories').insert(data.categories);
+          await _supabase.from('items').insert(data.items);
+        } catch (e) { console.warn(e); }
+      }
+
+      UI.currentCategoryId = data.categories[0]?.id || null;
+      UI.renderSidebar();
+      UI.renderContent();
+      Util.toast(`导入成功：${data.categories.length} 个分类，${data.items.length} 条记录`);
+    } catch (e) {
+      Util.toast('导入失败：文件格式不正确');
+      console.error(e);
+    }
+    e.target.value = '';
+  },
+
+  async resetData() {
+    if (!confirm('确定要重置所有数据吗？此操作不可撤销！')) return;
+    if (!confirm('再次确认：所有数据将被清空！')) return;
+
+    Data.categories = [];
+    Data.items = [];
+    await Promise.all([Cache.clear('categories'), Cache.clear('items'), Cache.clear('meta')]);
+    if (currentUser) {
+      try {
+        await _supabase.from('categories').delete().eq('user_id', currentUser.id);
+        await _supabase.from('items').delete().eq('user_id', currentUser.id);
+      } catch (e) { console.warn(e); }
+    }
+    await Data.seedDefaults();
+    UI.currentCategoryId = Data.categories[0]?.id || null;
+    UI.renderSidebar();
+    UI.renderContent();
+    this.closeMenu();
+    Util.toast('数据已重置');
+  },
+
+  // 主题切换
+  toggleTheme() {
+    const current = document.documentElement.getAttribute('data-theme') || 'light';
+    const next = current === 'light' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', next);
+    localStorage.setItem('wb_theme', next);
+    document.getElementById('themeBtn').textContent = next === 'dark' ? '🌙' : '☀️';
+  },
+
+  // 认证
+  authTab: 'login',
+
+  showAuthModal() {
+    this.authTab = 'login';
+    document.getElementById('authModal').classList.add('open');
+    document.getElementById('loginTab').classList.add('active');
+    document.getElementById('registerTab').classList.remove('active');
+    document.getElementById('authActionBtn').textContent = '登录';
+    document.getElementById('authEmail').value = '';
+    document.getElementById('authPassword').value = '';
+    document.getElementById('authEmail').focus();
+  },
+
+  closeAuthModal() {
+    document.getElementById('authModal').classList.remove('open');
+  },
+
+  switchAuthTab(tab) {
+    this.authTab = tab;
+    document.getElementById('loginTab').classList.toggle('active', tab === 'login');
+    document.getElementById('registerTab').classList.toggle('active', tab === 'register');
+    document.getElementById('authActionBtn').textContent = tab === 'login' ? '登录' : '注册';
+  },
+
+  async submitAuth() {
+    const email = document.getElementById('authEmail').value.trim();
+    const password = document.getElementById('authPassword').value.trim();
+    if (!email || !password) { Util.toast('请输入邮箱和密码'); return; }
+    if (this.authTab === 'login') {
+      await this.login(email, password);
+    } else {
+      await this.register(email, password);
+    }
+  },
+
+  async login(email, password) {
+    const { data, error } = await _supabase.auth.signInWithPassword({ email, password });
+    if (error) {
+      Util.toast('登录失败：' + error.message);
+      return;
+    }
+    currentUser = data.user;
+    this.closeAuthModal();
+    this.updateUserBar();
+    Util.toast('登录成功');
+    await Data.syncFromSupabase();
+    UI.renderSidebar();
+    UI.renderContent();
+  },
+
+  async register(email, password) {
+    const { data, error } = await _supabase.auth.signUp({ email, password });
+    if (error) {
+      // 如果收到 "Email not confirmed" 错误，尝试直接登录
+      if (error.message && error.message.includes('Email not confirmed')) {
+        await this.login(email, password);
+        return;
+      }
+      Util.toast('注册失败：' + error.message);
+      return;
+    }
+    // 新项目默认关闭邮箱验证，直接尝试登录
+    if (data.user) {
+      await this.login(email, password);
+      return;
+    }
+    Util.toast('注册成功，请登录');
+    this.switchAuthTab('login');
+  },
+
+  async logout() {
+    await _supabase.auth.signOut();
+    currentUser = null;
+    this.updateUserBar();
+    Util.toast('已退出');
+  },
+
+  updateUserBar() {
+    const bar = document.getElementById('userBar');
+    if (!bar) return;
+    if (currentUser && currentUser.email && !currentUser.is_anonymous) {
+      bar.innerHTML = `<span class="user-email">${Util.escape(currentUser.email)}</span><button class="logout-btn" onclick="App.logout()">退出</button>`;
+    } else {
+      bar.innerHTML = `<button class="login-btn" onclick="App.showAuthModal()">登录</button>`;
+    }
+  },
+
+  async restoreItem(id) {
+    await Data.restoreItem(id);
+    UI.renderSidebar();
+    UI.renderContent();
+    UI.renderTagFilterBar();
+    Util.toast('已恢复');
+  },
+
+  async permanentDeleteItem(id) {
+    if (!confirm('确定彻底删除这条记录吗？此操作不可撤销！')) return;
+    await Data.permanentDeleteItem(id);
+    UI.renderSidebar();
+    UI.renderContent();
+    UI.renderTagFilterBar();
+    Util.toast('已彻底删除');
+  },
+
+  // 菜单
+  toggleMenu() {
+    document.getElementById('menuDropdown').classList.toggle('open');
+  },
+  closeMenu() {
+    document.getElementById('menuDropdown').classList.remove('open');
+  }
+};
+
+// ============================================================
+// 书籍上传与封面识别
+// ============================================================
+const BookUpload = {
+  pendingFile: null,
+  pendingCoverDataUrl: null,
+  pendingFileName: '',
+  pendingFormat: '',
+  dragCounter: 0,
+
+  // 初始化拖拽
+  initDragDrop() {
+    const overlay = document.getElementById('dropOverlay');
+    const app = document.getElementById('app');
+
+    app.addEventListener('dragenter', (e) => {
+      if (!this._isBookFileEvent(e)) return;
+      e.preventDefault();
+      this.dragCounter++;
+      overlay.classList.add('show');
+    });
+
+    app.addEventListener('dragover', (e) => {
+      if (!this._isBookFileEvent(e)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+    });
+
+    app.addEventListener('dragleave', (e) => {
+      if (!this._isBookFileEvent(e)) return;
+      e.preventDefault();
+      this.dragCounter--;
+      if (this.dragCounter <= 0) {
+        this.dragCounter = 0;
+        overlay.classList.remove('show');
+      }
+    });
+
+    app.addEventListener('drop', (e) => {
+      if (!this._isBookFileEvent(e)) return;
+      e.preventDefault();
+      this.dragCounter = 0;
+      overlay.classList.remove('show');
+      const files = e.dataTransfer.files;
+      if (files && files.length > 0) {
+        this.handleFile(files[0]);
+      }
+    });
+  },
+
+  _isBookFileEvent(e) {
+    if (!e.dataTransfer) return false;
+    if (e.dataTransfer.types && Array.from(e.dataTransfer.types).includes('Files')) return true;
+    return false;
+  },
+
+  // 处理文件上传
+  async handleFile(file) {
+    const ext = this._getFileExt(file.name);
+    const validExts = ['pdf', 'epub', 'mobi', 'txt', 'azw3'];
+    if (!validExts.includes(ext.toLowerCase())) {
+      Util.toast('不支持的文件格式');
+      return;
+    }
+
+    this.pendingFile = file;
+    this.pendingFileName = this._stripExt(file.name);
+    this.pendingFormat = ext.toLowerCase();
+
+    // 显示进度条
+    this._showProgress(5);
+
+    try {
+      // 生成封面
+      this.pendingCoverDataUrl = await this._generateCover(file, ext.toLowerCase());
+      this._showProgress(100);
+
+      // 打开元数据弹窗
+      this._openMetaModal();
+    } catch (e) {
+      console.error('Cover generation failed:', e);
+      // 失败也打开弹窗，使用占位封面
+      this.pendingCoverDataUrl = null;
+      this._openMetaModal();
+    } finally {
+      setTimeout(() => this._hideProgress(), 500);
+    }
+  },
+
+  _getFileExt(name) {
+    const idx = name.lastIndexOf('.');
+    return idx >= 0 ? name.substring(idx + 1) : '';
+  },
+
+  _stripExt(name) {
+    const idx = name.lastIndexOf('.');
+    return idx >= 0 ? name.substring(0, idx) : name;
+  },
+
+  _showProgress(percent) {
+    const bar = document.getElementById('progressBar');
+    const container = document.getElementById('uploadProgress');
+    bar.style.width = percent + '%';
+    container.classList.add('show');
+  },
+
+  _hideProgress() {
+    const container = document.getElementById('uploadProgress');
+    container.classList.remove('show');
+    document.getElementById('progressBar').style.width = '0%';
+  },
+
+  // 生成封面
+  async _generateCover(file, format) {
+    if (format === 'pdf') {
+      return await this._generatePdfCover(file);
+    } else if (format === 'epub') {
+      return await this._generateEpubCover(file);
+    } else {
+      return await this._generatePlaceholderCover(file, format);
+    }
+  },
+
+  // PDF 封面
+  async _generatePdfCover(file) {
+    if (!window.pdfjsLib) {
+      throw new Error('pdf.js not loaded');
+    }
+    const arrayBuffer = await file.arrayBuffer();
+    const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+    const page = await pdf.getPage(1);
+    const viewport = page.getViewport({ scale: 1 });
+    const desiredWidth = 300;
+    const scale = desiredWidth / viewport.width;
+    const scaledViewport = page.getViewport({ scale: scale });
+    
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    canvas.width = desiredWidth;
+    canvas.height = Math.round(scaledViewport.height);
+    
+    await page.render({
+      canvasContext: ctx,
+      viewport: scaledViewport
+    }).promise;
+    
+    return canvas.toDataURL('image/jpeg', 0.8);
+  },
+
+  // EPUB 封面
+  async _generateEpubCover(file) {
+    try {
+      const arrayBuffer = await file.arrayBuffer();
+      const zip = await this._readZip(arrayBuffer);
+      
+      // 读取 container.xml
+      const containerXml = zip['META-INF/container.xml'] || zip['META-INF/container.xml '];
+      if (!containerXml) throw new Error('No container.xml');
+      
+      const parser = new DOMParser();
+      const containerDoc = parser.parseFromString(containerXml, 'text/xml');
+      const rootfileEl = containerDoc.querySelector('rootfile');
+      if (!rootfileEl) throw new Error('No rootfile');
+      
+      const opfPath = rootfileEl.getAttribute('full-path');
+      const opfDir = opfPath.includes('/') ? opfPath.substring(0, opfPath.lastIndexOf('/') + 1) : '';
+      
+      const opfContent = zip[opfPath];
+      if (!opfContent) throw new Error('No OPF file');
+      
+      const opfDoc = parser.parseFromString(opfContent, 'text/xml');
+      
+      // 查找封面：先找 meta name="cover"
+      let coverHref = null;
+      const coverMeta = opfDoc.querySelector('meta[name="cover"]');
+      if (coverMeta) {
+        const coverId = coverMeta.getAttribute('content');
+        const coverItem = opfDoc.querySelector(`manifest item[id="${coverId}"]`);
+        if (coverItem) coverHref = coverItem.getAttribute('href');
+      }
+      
+      // 备选：找属性为 cover-image 的 item
+      if (!coverHref) {
+        const coverItem = opfDoc.querySelector('manifest item[properties="cover-image"]');
+        if (coverItem) coverHref = coverItem.getAttribute('href');
+      }
+      
+      // 备选：找第一张图片
+      if (!coverHref) {
+        const imgItem = opfDoc.querySelector('manifest item[media-type^="image/"]');
+        if (imgItem) coverHref = imgItem.getAttribute('href');
+      }
+      
+      if (!coverHref) throw new Error('No cover found');
+      
+      const coverPath = opfDir + coverHref;
+      const coverData = zip[coverPath];
+      if (!coverData) throw new Error('Cover file not found in zip');
+      
+      // 转为 data URL 并压缩到 300px 宽
+      const dataUrl = await this._binaryToDataUrl(coverData, this._guessMimeType(coverPath));
+      return await this._resizeImage(dataUrl, 300);
+    } catch (e) {
+      console.warn('EPUB cover extraction failed:', e);
+      throw e;
+    }
+  },
+
+  // 读取 ZIP 文件（简易实现）
+  async _readZip(arrayBuffer) {
+    const files = {};
+    const data = new Uint8Array(arrayBuffer);
+    const view = new DataView(arrayBuffer);
+    
+    // 查找 End of Central Directory Record
+    let eocdOffset = -1;
+    for (let i = data.length - 22; i >= 0; i--) {
+      if (data[i] === 0x50 && data[i+1] === 0x4b && data[i+2] === 0x05 && data[i+3] === 0x06) {
+        eocdOffset = i;
+        break;
+      }
+    }
+    if (eocdOffset < 0) throw new Error('Not a valid ZIP');
+    
+    const centralDirOffset = view.getUint32(eocdOffset + 16, true);
+    const centralDirEntries = view.getUint16(eocdOffset + 8, true);
+    
+    let offset = centralDirOffset;
+    for (let i = 0; i < centralDirEntries; i++) {
+      if (data[offset] !== 0x50 || data[offset+1] !== 0x4b) break;
+      
+      const compression = view.getUint16(offset + 10, true);
+      const compressedSize = view.getUint32(offset + 20, true);
+      const uncompressedSize = view.getUint32(offset + 24, true);
+      const nameLen = view.getUint16(offset + 28, true);
+      const extraLen = view.getUint16(offset + 30, true);
+      const commentLen = view.getUint16(offset + 32, true);
+      const localHeaderOffset = view.getUint32(offset + 42, true);
+      
+      const name = new TextDecoder('utf-8').decode(data.slice(offset + 46, offset + 46 + nameLen));
+      
+      // 读取本地文件头获取数据
+      const localOffset = localHeaderOffset;
+      const localNameLen = view.getUint16(localOffset + 26, true);
+      const localExtraLen = view.getUint16(localOffset + 28, true);
+      const fileDataOffset = localOffset + 30 + localNameLen + localExtraLen;
+      
+      let fileData = data.slice(fileDataOffset, fileDataOffset + compressedSize);
+      
+      if (compression === 0) {
+        // 未压缩
+        files[name] = fileData;
+      } else if (compression === 8) {
+        // deflate 压缩 - 使用 DecompressionStream
+        try {
+          const ds = new DecompressionStream('deflate-raw');
+          const blob = new Blob([fileData]);
+          const stream = blob.stream().pipeThrough(ds);
+          const reader = stream.getReader();
+          const chunks = [];
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            chunks.push(value);
+          }
+          const totalLen = chunks.reduce((s, c) => s + c.length, 0);
+          const result = new Uint8Array(totalLen);
+          let pos = 0;
+          for (const chunk of chunks) {
+            result.set(chunk, pos);
+            pos += chunk.length;
+          }
+          files[name] = result;
+        } catch (e) {
+          console.warn('Decompression failed for', name, e);
+        }
+      }
+      
+      offset += 46 + nameLen + extraLen + commentLen;
+    }
+    
+    return files;
+  },
+
+  _binaryToDataUrl(binary, mimeType) {
+    return new Promise((resolve) => {
+      const blob = new Blob([binary], { type: mimeType });
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.readAsDataURL(blob);
+    });
+  },
+
+  _guessMimeType(path) {
+    const ext = path.split('.').pop().toLowerCase();
+    const types = {
+      'jpg': 'image/jpeg', 'jpeg': 'image/jpeg',
+      'png': 'image/png', 'gif': 'image/gif',
+      'webp': 'image/webp', 'bmp': 'image/bmp',
+      'svg': 'image/svg+xml'
+    };
+    return types[ext] || 'image/jpeg';
+  },
+
+  // 占位封面（其他格式）
+  async _generatePlaceholderCover(file, format) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 300;
+    canvas.height = 400;
+    const ctx = canvas.getContext('2d');
+    
+    // 背景渐变
+    const gradient = ctx.createLinearGradient(0, 0, 0, 400);
+    gradient.addColorStop(0, '#E8E5FF');
+    gradient.addColorStop(1, '#D0CCF5');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 300, 400);
+    
+    // 图标
+    ctx.font = '80px serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const icons = { mobi: '📖', txt: '📄', azw3: '📕', epub: '📚' };
+    ctx.fillText(icons[format] || '📖', 150, 170);
+    
+    // 文件名
+    ctx.font = 'bold 18px -apple-system, sans-serif';
+    ctx.fillStyle = '#4B3FE3';
+    const name = this._stripExt(file.name);
+    const displayName = name.length > 15 ? name.substring(0, 15) + '...' : name;
+    ctx.fillText(displayName, 150, 260);
+    
+    // 格式标签
+    ctx.font = '14px -apple-system, sans-serif';
+    ctx.fillStyle = '#86868B';
+    ctx.fillText(format.toUpperCase(), 150, 300);
+    
+    return canvas.toDataURL('image/jpeg', 0.8);
+  },
+
+  // 调整图片大小
+  async _resizeImage(dataUrl, maxWidth) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        if (img.width <= maxWidth) {
+          resolve(dataUrl);
+          return;
+        }
+        const canvas = document.createElement('canvas');
+        const ratio = maxWidth / img.width;
+        canvas.width = maxWidth;
+        canvas.height = Math.round(img.height * ratio);
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', 0.8));
+      };
+      img.onerror = () => resolve(dataUrl);
+      img.src = dataUrl;
+    });
+  },
+
+  // 打开元数据弹窗
+  _openMetaModal() {
+    document.getElementById('bookMetaTitle').value = this.pendingFileName;
+    document.getElementById('bookMetaAuthor').value = '';
+    document.getElementById('bookMetaTags').value = '';
+    document.getElementById('bookMetaDesc').value = '';
+    
+    const preview = document.getElementById('coverPreview');
+    if (this.pendingCoverDataUrl) {
+      preview.innerHTML = `<img src="${this.pendingCoverDataUrl}" alt="封面预览">`;
+    } else {
+      preview.innerHTML = '<span class="cover-placeholder">📚</span>';
+    }
+    
+    document.getElementById('bookMetaModal').classList.add('open');
+  }
+};
+
+// ============================================================
+// 扩展 UI 层（书籍相关）
+// ============================================================
+UI.selectedTags = [];
+UI.currentBookId = null;
+
+// 获取图书馆分类 ID
+UI.getLibraryCategoryId = function() {
+  const lib = Data.categories.find(c => c.name === '图书馆');
+  return lib ? lib.id : null;
+};
+
+// 是否是图书馆分类
+UI.isLibraryCategory = function() {
+  const libId = this.getLibraryCategoryId();
+  return this.currentCategoryId === libId;
+};
+
+// 渲染标签筛选栏
+UI.renderTagFilterBar = function() {
+  const bar = document.getElementById('tagFilterBar');
+  if (!this.isLibraryCategory()) {
+    bar.style.display = 'none';
+    return;
+  }
+  
+  const libId = this.getLibraryCategoryId();
+  const items = Data.getItemsByCategory(libId);
+  
+  // 收集所有标签
+  const allTags = new Set();
+  items.forEach(item => {
+    if (item.tags && item.tags.length) {
+      item.tags.forEach(t => allTags.add(t));
+    }
+  });
+  
+  if (allTags.size === 0) {
+    bar.style.display = 'none';
+    return;
+  }
+  
+  bar.style.display = 'flex';
+  bar.className = 'tag-filter-bar';
+  
+  const tagsArray = Array.from(allTags).sort();
+  const allActive = this.selectedTags.length === 0 ? 'active' : '';
+  
+  bar.innerHTML = `
+    <span class="filter-label">标签筛选：</span>
+    <button class="tag-pill all-btn ${allActive}" onclick="App.filterByTag(null)">全部</button>
+    ${tagsArray.map(tag => `
+      <button class="tag-pill ${this.selectedTags.includes(tag) ? 'active' : ''}" 
+              onclick="App.filterByTag('${Util.escape(tag)}')">${Util.escape(tag)}</button>
+    `).join('')}
+  `;
+};
+
+// 渲染图书馆内容（带标签筛选）
+UI.renderLibraryContent = function() {
+  const area = document.getElementById('content-area');
+  const libId = this.getLibraryCategoryId();
+  let items = Data.getItemsByCategory(libId);
+  
+  // 标签筛选
+  if (this.selectedTags.length > 0) {
+    items = items.filter(item => 
+      item.tags && this.selectedTags.some(t => item.tags.includes(t))
+    );
+  }
+  
+  if (items.length === 0) {
+    area.innerHTML = `<div class="empty-state">
+      <div class="empty-icon">📚</div>
+      <div class="empty-text">${this.selectedTags.length > 0 ? '没有匹配的书籍' : '书架空空如也'}</div>
+      <div class="empty-hint">点击右上角「上传」添加书籍</div>
+    </div>`;
+    return;
+  }
+  
+  // 默认用 grid 视图展示书籍
+  const view = this.currentView;
+  if (view === 'grid') {
+    this.renderBookGridView(area, items);
+  } else if (view === 'list') {
+    this.renderBookListView(area, items);
+  } else {
+    this.renderBookGridView(area, items);
+  }
+};
+
+// 书籍网格视图
+UI.renderBookGridView = function(area, items) {
+  area.innerHTML = `<div class="grid-view">${items.map(item => {
+    const time = new Date(item.updated_at || item.created_at);
+    const timeStr = `${time.getFullYear()}-${(time.getMonth()+1).toString().padStart(2,'0')}-${time.getDate().toString().padStart(2,'0')}`;
+    const author = item.metadata?.author || '';
+    return `
+      <div class="grid-item" onclick="App.showBookDetail('${item.id}')">
+        <div class="grid-cover">${item.cover_url ? `<img src="${Util.escape(item.cover_url)}" alt="">` : '📚'}</div>
+        <div class="grid-title">${Util.escape(item.title || '无标题')}</div>
+        <div class="grid-meta">${author ? Util.escape(author) + ' · ' : ''}${timeStr}</div>
+        <button class="grid-del" onclick="event.stopPropagation();App.deleteItem('${item.id}')">✕</button>
+      </div>
+    `;
+  }).join('')}</div>`;
+};
+
+// 书籍列表视图
+UI.renderBookListView = function(area, items) {
+  area.innerHTML = `<div class="list-view">${items.map(item => {
+    const time = new Date(item.updated_at || item.created_at);
+    const timeStr = `${time.getMonth()+1}/${time.getDate()} ${time.getHours().toString().padStart(2,'0')}:${time.getMinutes().toString().padStart(2,'0')}`;
+    const author = item.metadata?.author || '';
+    const tags = item.tags && item.tags.length ? item.tags.slice(0,2).join(', ') : '';
+    const coverHtml = item.cover_url
+      ? `<img src="${Util.escape(item.cover_url)}" style="width:100%;height:100%;object-fit:cover;border-radius:4px">`
+      : '📚';
+    return `
+      <div class="list-item" onclick="App.showBookDetail('${item.id}')">
+        <div class="item-icon book" style="overflow:hidden;padding:0">${coverHtml}</div>
+        <div class="item-body">
+          <div class="item-title">${Util.escape(item.title || '无标题')}</div>
+          <div class="item-meta">${author ? Util.escape(author) + ' · ' : ''}${tags ? Util.escape(tags) : ''}</div>
+        </div>
+        <div class="item-time">${timeStr}</div>
+        <button class="item-del" onclick="event.stopPropagation();App.deleteItem('${item.id}')">✕</button>
+      </div>
+    `;
+  }).join('')}</div>`;
+};
+
+// 显示书籍详情
+UI.showBookDetail = function(item) {
+  this.currentBookId = item.id;
+  
+  const coverEl = document.getElementById('bookDetailCover');
+  if (item.cover_url) {
+    coverEl.innerHTML = `<img src="${Util.escape(item.cover_url)}" alt="封面">`;
+  } else {
+    coverEl.innerHTML = '<span>📚</span>';
+  }
+  
+  document.getElementById('bookDetailTitle').textContent = item.title || '无标题';
+  document.getElementById('bookDetailAuthor').textContent = item.metadata?.author || '未知作者';
+  
+  const tagsEl = document.getElementById('bookDetailTags');
+  if (item.tags && item.tags.length) {
+    tagsEl.innerHTML = item.tags.map(t => `<span class="tag-pill">${Util.escape(t)}</span>`).join('');
+  } else {
+    tagsEl.innerHTML = '';
+  }
+  
+  document.getElementById('bookDetailDesc').textContent = item.content || '暂无简介';
+
+  // 渲染读书笔记
+  if (App._renderBookNotes) {
+    App._renderBookNotes(item);
+  }
+
+  document.getElementById('bookDetailModal').classList.add('open');
+};
+
+// ============================================================
+// 扩展 App 控制器（书籍相关）
+// ============================================================
+App._bookUploadDataUrl = null;
+
+// 触发文件选择
+App.triggerBookUpload = function() {
+  document.getElementById('bookFileInput').click();
+};
+
+// 处理文件选择
+App.handleBookFileSelect = function(e) {
+  const file = e.target.files[0];
+  if (file) {
+    BookUpload.handleFile(file);
+  }
+  e.target.value = '';
+};
+
+// 关闭书籍元数据弹窗
+App.closeBookMetaModal = function() {
+  document.getElementById('bookMetaModal').classList.remove('open');
+  BookUpload.pendingFile = null;
+  BookUpload.pendingCoverDataUrl = null;
+};
+
+// 确认上传书籍
+App.confirmBookUpload = async function() {
+  if (!BookUpload.pendingFile) return;
+  
+  const title = document.getElementById('bookMetaTitle').value.trim();
+  const author = document.getElementById('bookMetaAuthor').value.trim();
+  const tagsStr = document.getElementById('bookMetaTags').value.trim();
+  const desc = document.getElementById('bookMetaDesc').value.trim();
+  
+  if (!title) { Util.toast('请输入书名'); return; }
+  
+  const tags = tagsStr ? tagsStr.split(',').map(t => t.trim()).filter(Boolean) : [];
+  const libId = UI.getLibraryCategoryId();
+  if (!libId) { Util.toast('未找到图书馆分类'); return; }
+  
+  const format = BookUpload.pendingFormat;
+  const fileSize = BookUpload.pendingFile.size;
+  const itemId = Util.uuid();
+  const userId = currentUser?.id || 'offline';
+  const ext = format;
+  
+  // 显示进度
+  BookUpload._showProgress(10);
+  
+  let fileUrl = '';
+  let coverUrl = '';
+  
+  if (currentUser) {
+    try {
+      // 上传书籍文件到 Storage
+      const bookPath = `${userId}/books/${itemId}.${ext}`;
+      const { error: uploadError } = await _supabase.storage
+        .from('books')
+        .upload(bookPath, BookUpload.pendingFile, {
+          cacheControl: '3600',
+          upsert: false
+        });
+
+      if (uploadError) throw uploadError;
+      BookUpload._showProgress(60);
+
+      // 获取公开 URL
+      const { data: urlData } = _supabase.storage
+        .from('books')
+        .getPublicUrl(bookPath);
+      fileUrl = urlData?.publicUrl || '';
+
+      // 上传封面
+      if (BookUpload.pendingCoverDataUrl) {
+        const coverBlob = await App._dataUrlToBlob(BookUpload.pendingCoverDataUrl);
+        const coverPath = `${userId}/covers/${itemId}.jpg`;
+        const { error: coverError } = await _supabase.storage
+          .from('books')
+          .upload(coverPath, coverBlob, {
+            cacheControl: '3600',
+            contentType: 'image/jpeg',
+            upsert: false
+          });
+
+        if (!coverError) {
+          const { data: coverUrlData } = _supabase.storage
+            .from('books')
+            .getPublicUrl(coverPath);
+          coverUrl = coverUrlData?.publicUrl || '';
+        }
+      }
+      
+      BookUpload._showProgress(90);
+    } catch (e) {
+      console.error('Upload to Supabase failed:', e);
+      Util.toast('上传到云端失败，已保存到本地');
+      // 失败也保存到本地，使用 data URL
+      if (BookUpload.pendingCoverDataUrl) {
+        coverUrl = BookUpload.pendingCoverDataUrl;
+      }
+    }
+  } else {
+    // 离线模式，保存封面为 data URL
+    if (BookUpload.pendingCoverDataUrl) {
+      coverUrl = BookUpload.pendingCoverDataUrl;
+    }
+  }
+  
+  // 保存记录
+  const item = {
+    id: itemId,
+    category_id: libId,
+    title: title,
+    content: desc,
+    type: 'book',
+    tags: tags,
+    cover_url: coverUrl,
+    metadata: {
+      author: author,
+      file_url: fileUrl,
+      file_size: fileSize,
+      format: format
+    }
+  };
+  
+  // 离线模式下把文件存在 IndexedDB 里（仅保存文件 URL 引用，实际文件用 base64 存在 metadata 中较大，暂不保存文件本体）
+  await Data.addItem(item);
+  
+  BookUpload._showProgress(100);
+  setTimeout(() => BookUpload._hideProgress(), 300);
+  
+  this.closeBookMetaModal();
+  
+  // 切换到图书馆分类
+  UI.currentCategoryId = libId;
+  UI.renderSidebar();
+  UI.renderContent();
+  UI.renderTagFilterBar();
+  
+  // 更新上传按钮可见性
+  this._updateUploadButton();
+  
+  Util.toast('书籍上传成功');
+};
+
+App._dataUrlToBlob = function(dataUrl) {
+  const arr = dataUrl.split(',');
+  const mime = arr[0].match(/:(.*?);/)[1];
+  const bstr = atob(arr[1]);
+  let n = bstr.length;
+  const u8arr = new Uint8Array(n);
+  while (n--) {
+    u8arr[n] = bstr.charCodeAt(n);
+  }
+  return new Blob([u8arr], { type: mime });
+};
+
+// 标签筛选
+App.filterByTag = function(tag) {
+  if (tag === null) {
+    UI.selectedTags = [];
+  } else {
+    const idx = UI.selectedTags.indexOf(tag);
+    if (idx >= 0) {
+      UI.selectedTags.splice(idx, 1);
+    } else {
+      UI.selectedTags.push(tag);
+    }
+  }
+  UI.renderTagFilterBar();
+  UI.renderContent();
+};
+
+// 显示书籍详情
+App.showBookDetail = function(id) {
+  const item = Data.items.find(i => i.id === id);
+  if (item) {
+    UI.showBookDetail(item);
+  }
+};
+
+// 关闭书籍详情
+App.closeBookDetailModal = function() {
+  document.getElementById('bookDetailModal').classList.remove('open');
+  UI.currentBookId = null;
+};
+
+// 打开阅读器
+App.openBookReader = function() {
+  const item = Data.items.find(i => i.id === UI.currentBookId);
+  if (!item) return;
+  
+  const format = item.metadata?.format;
+  const fileUrl = item.metadata?.file_url;
+  
+  if (!fileUrl) {
+    Util.toast('文件尚未上传到云端，无法在线阅读');
+    return;
+  }
+  
+  document.getElementById('readerTitle').textContent = item.title || '阅读';
+  const readerArea = document.getElementById('readerArea');
+  
+  if (format === 'pdf') {
+    // PDF 用内置浏览器预览
+    readerArea.innerHTML = `<iframe src="${fileUrl}#toolbar=1" title="${Util.escape(item.title)}"></iframe>`;
+  } else if (format === 'epub') {
+    // EPUB 用 epub.js
+    readerArea.innerHTML = '<div id="epubReaderArea" style="width:100%;height:100%;padding:20px;box-sizing:border-box;"></div>';
+    document.getElementById('readerModal').classList.add('open');
+    
+    // 延迟初始化，确保 DOM 就绪
+    setTimeout(() => {
+      if (window.ePub) {
+        try {
+          const book = window.ePub(fileUrl, { width: '100%', height: '100%' });
+          book.attachTo('epubReaderArea');
+          this._currentEpub = book;
+        } catch (e) {
+          console.error('EPUB reader error:', e);
+          readerArea.innerHTML = `<div style="padding:40px;text-align:center;color:var(--text-secondary)">EPUB 阅读器加载失败<br><a href="${fileUrl}" target="_blank" style="color:var(--brand)">点击下载阅读</a></div>`;
+        }
+      } else {
+        readerArea.innerHTML = `<div style="padding:40px;text-align:center;color:var(--text-secondary)">EPUB 阅读器未加载<br><a href="${fileUrl}" target="_blank" style="color:var(--brand)">点击下载阅读</a></div>`;
+      }
+    }, 100);
+    return;
+  } else {
+    // 其他格式下载提示
+    readerArea.innerHTML = `<div style="padding:40px;text-align:center;color:var(--text-secondary)">
+      此格式暂不支持在线阅读<br>
+      <a href="${fileUrl}" target="_blank" style="color:var(--brand);font-size:16px">点击下载</a>
+    </div>`;
+  }
+  
+  document.getElementById('readerModal').classList.add('open');
+};
+
+// 关闭阅读器
+App.closeReader = function() {
+  if (this._currentEpub) {
+    try { this._currentEpub.destroy(); } catch (e) {}
+    this._currentEpub = null;
+  }
+  document.getElementById('readerModal').classList.remove('open');
+  document.getElementById('readerArea').innerHTML = '';
+};
+
+// 下载书籍
+App.downloadBook = function() {
+  const item = Data.items.find(i => i.id === UI.currentBookId);
+  if (!item) return;
+  
+  const fileUrl = item.metadata?.file_url;
+  if (!fileUrl) {
+    Util.toast('文件尚未上传到云端');
+    return;
+  }
+  
+  const a = document.createElement('a');
+  a.href = fileUrl;
+  a.download = item.title + '.' + (item.metadata?.format || '');
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+};
+
+// 编辑书籍
+App.openEditBookModal = function() {
+  const item = Data.items.find(i => i.id === UI.currentBookId);
+  if (!item) return;
+  this.closeBookDetailModal();
+  document.getElementById('editBookTitle').value = item.title || '';
+  document.getElementById('editBookAuthor').value = item.metadata?.author || '';
+  document.getElementById('editBookTags').value = item.tags ? item.tags.join(', ') : '';
+  document.getElementById('editBookDesc').value = item.content || '';
+  document.getElementById('editBookModal').classList.add('open');
+};
+
+App.closeEditBookModal = function() {
+  document.getElementById('editBookModal').classList.remove('open');
+};
+
+App.saveEditBook = async function() {
+  const item = Data.items.find(i => i.id === UI.currentBookId);
+  if (!item) return;
+  const title = document.getElementById('editBookTitle').value.trim();
+  const author = document.getElementById('editBookAuthor').value.trim();
+  const tagsStr = document.getElementById('editBookTags').value.trim();
+  const desc = document.getElementById('editBookDesc').value.trim();
+  if (!title) { Util.toast('请输入书名'); return; }
+  const tags = tagsStr ? tagsStr.split(',').map(t => t.trim()).filter(Boolean) : [];
+  const updated = {
+    title,
+    content: desc,
+    tags,
+    metadata: { ...item.metadata, author }
+  };
+  await Data.updateItem(item.id, updated);
+  this.closeEditBookModal();
+  this.closeBookDetailModal();
+  UI.renderSidebar();
+  UI.renderContent();
+  UI.renderTagFilterBar();
+  Util.toast('已保存');
+};
+
+// 读书笔记
+App._renderBookNotes = function(item) {
+  const notes = item.metadata?.notes || [];
+  const listEl = document.getElementById('bookNotesList');
+  const countEl = document.getElementById('bookNotesCount');
+  countEl.textContent = notes.length + ' 条';
+  if (notes.length === 0) {
+    listEl.innerHTML = '<div style="color:var(--text-tertiary);font-size:12px;padding:8px 0">还没有笔记，写一条吧</div>';
+    return;
+  }
+  listEl.innerHTML = notes.map((note, idx) => `
+    <div style="background:var(--surface-hover);border-radius:var(--radius);padding:10px 12px;font-size:13px;line-height:1.5;color:var(--text);position:relative">
+      <div style="white-space:pre-wrap;word-break:break-word">${Util.escape(note.text)}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
+        <span style="font-size:11px;color:var(--text-tertiary)">${new Date(note.time).toLocaleString('zh-CN', { month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit' })}</span>
+        <button onclick="App.deleteBookNote(${idx})" style="border:none;background:transparent;color:var(--text-tertiary);font-size:12px;cursor:pointer;padding:2px 6px;border-radius:3px">删除</button>
+      </div>
+    </div>
+  `).reverse().join('');
+};
+
+App.addBookNote = async function() {
+  const item = Data.items.find(i => i.id === UI.currentBookId);
+  if (!item) return;
+  const input = document.getElementById('bookNoteInput');
+  const text = input.value.trim();
+  if (!text) return;
+  const notes = item.metadata?.notes || [];
+  notes.push({ text, time: new Date().toISOString() });
+  await Data.updateItem(item.id, { metadata: { ...item.metadata, notes } });
+  input.value = '';
+  this._renderBookNotes(item);
+  Util.toast('笔记已添加');
+};
+
+App.deleteBookNote = async function(idx) {
+  const item = Data.items.find(i => i.id === UI.currentBookId);
+  if (!item) return;
+  const notes = item.metadata?.notes || [];
+  notes.splice(idx, 1);
+  await Data.updateItem(item.id, { metadata: { ...item.metadata, notes } });
+  this._renderBookNotes(item);
+};
+
+// 更新上传按钮可见性
+App._updateUploadButton = function() {
+  const btn = document.getElementById('uploadBookBtn');
+  if (UI.isLibraryCategory()) {
+    btn.style.display = 'flex';
+  } else {
+    btn.style.display = 'none';
+  }
+};
+
+// ============================================================
+// 启动
+// ============================================================
+document.addEventListener('DOMContentLoaded', () => App.init());
+</script>
+</body>
+</html>
